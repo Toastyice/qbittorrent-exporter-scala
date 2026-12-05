@@ -1,0 +1,116 @@
+# HELP qbittorrent_app_version The current qBittorrent version
+# TYPE qbittorrent_app_version gauge
+qbittorrent_app_version{version="v5.3.1"} 1.0
+# HELP qbittorrent_torrent_download_speed_bytes The current download speed of torrents (in bytes)
+# TYPE qbittorrent_torrent_download_speed_bytes gauge
+qbittorrent_torrent_download_speed_bytes{name="a\\b\"c\nd"} 5.0
+qbittorrent_torrent_download_speed_bytes{name="same"} 6.0
+# HELP qbittorrent_torrent_upload_speed_bytes The current upload speed of torrents (in bytes)
+# TYPE qbittorrent_torrent_upload_speed_bytes gauge
+qbittorrent_torrent_upload_speed_bytes{name="a\\b\"c\nd"} 6.0
+qbittorrent_torrent_upload_speed_bytes{name="same"} 7.0
+# HELP qbittorrent_torrent_eta The current ETA for each torrent (in seconds)
+# TYPE qbittorrent_torrent_eta gauge
+qbittorrent_torrent_eta{name="a\\b\"c\nd"} 8640000.0
+qbittorrent_torrent_eta{name="same"} 8640000.0
+# HELP qbittorrent_torrent_progress The current progress of torrents
+# TYPE qbittorrent_torrent_progress gauge
+qbittorrent_torrent_progress{name="a\\b\"c\nd"} 0.5
+qbittorrent_torrent_progress{name="same"} 0.5
+# HELP qbittorrent_torrent_time_active The total active time (in seconds)
+# TYPE qbittorrent_torrent_time_active gauge
+qbittorrent_torrent_time_active{name="a\\b\"c\nd"} 8.0
+qbittorrent_torrent_time_active{name="same"} 9.0
+# HELP qbittorrent_torrent_states The current state of torrents
+# TYPE qbittorrent_torrent_states gauge
+qbittorrent_torrent_states{name="stalledDL"} 2.0
+qbittorrent_torrent_states{name="uploading"} 1.0
+# HELP qbittorrent_torrent_seeders The current number of seeders for each torrent
+# TYPE qbittorrent_torrent_seeders gauge
+qbittorrent_torrent_seeders{name="a\\b\"c\nd"} 3.0
+qbittorrent_torrent_seeders{name="same"} 4.0
+# HELP qbittorrent_torrent_leechers The current number of leechers for each torrent
+# TYPE qbittorrent_torrent_leechers gauge
+qbittorrent_torrent_leechers{name="a\\b\"c\nd"} 4.0
+qbittorrent_torrent_leechers{name="same"} 5.0
+# HELP qbittorrent_torrent_ratio The current ratio each torrent
+# TYPE qbittorrent_torrent_ratio gauge
+qbittorrent_torrent_ratio{name="a\\b\"c\nd"} +Inf
+qbittorrent_torrent_ratio{name="same"} 1.0E10
+# HELP qbittorrent_torrent_amount_left_bytes The amount remaining for each torrent (in bytes)
+# TYPE qbittorrent_torrent_amount_left_bytes gauge
+qbittorrent_torrent_amount_left_bytes{name="a\\b\"c\nd"} 7.0
+qbittorrent_torrent_amount_left_bytes{name="same"} 8.0
+# HELP qbittorrent_torrent_size_bytes The size for each torrent (in bytes)
+# TYPE qbittorrent_torrent_size_bytes gauge
+qbittorrent_torrent_size_bytes{name="a\\b\"c\nd"} 2000.0
+qbittorrent_torrent_size_bytes{name="same"} 3000.0
+# HELP qbittorrent_torrent_info All info for torrents
+# TYPE qbittorrent_torrent_info gauge
+qbittorrent_torrent_info{name="same",state="stalledDL",size="1000",progress="0.5",seeders="2",leechers="3",dl_speed="4",up_speed="5",amount_left="6",time_active="7",eta="8640000",uploaded="8",uploaded_session="9",downloaded="10",downloaded_session="11",max_ratio="-1.0",ratio="0.1"} 1.0
+qbittorrent_torrent_info{name="a\\b\"c\nd",state="uploading",size="2000",progress="0.5",seeders="3",leechers="4",dl_speed="5",up_speed="6",amount_left="7",time_active="8",eta="8640000",uploaded="9",uploaded_session="10",downloaded="11",downloaded_session="12",max_ratio="-1.0",ratio="Infinity"} 1.0
+qbittorrent_torrent_info{name="same",state="stalledDL",size="3000",progress="0.5",seeders="4",leechers="5",dl_speed="6",up_speed="7",amount_left="8",time_active="9",eta="8640000",uploaded="10",uploaded_session="11",downloaded="12",downloaded_session="13",max_ratio="-1.0",ratio="1.0E10"} 1.0
+# HELP qbittorrent_torrent_session_downloaded_bytes The current session download amount of torrents (in bytes)
+# TYPE qbittorrent_torrent_session_downloaded_bytes gauge
+qbittorrent_torrent_session_downloaded_bytes{name="a\\b\"c\nd"} 12.0
+qbittorrent_torrent_session_downloaded_bytes{name="same"} 13.0
+# HELP qbittorrent_torrent_session_uploaded_bytes The current session upload amount of torrents (in bytes)
+# TYPE qbittorrent_torrent_session_uploaded_bytes gauge
+qbittorrent_torrent_session_uploaded_bytes{name="a\\b\"c\nd"} 10.0
+qbittorrent_torrent_session_uploaded_bytes{name="same"} 11.0
+# HELP qbittorrent_torrent_total_downloaded_bytes The current total download amount of torrents (in bytes)
+# TYPE qbittorrent_torrent_total_downloaded_bytes gauge
+qbittorrent_torrent_total_downloaded_bytes{name="a\\b\"c\nd"} 11.0
+qbittorrent_torrent_total_downloaded_bytes{name="same"} 12.0
+# HELP qbittorrent_torrent_total_uploaded_bytes The current total upload amount of torrents (in bytes)
+# TYPE qbittorrent_torrent_total_uploaded_bytes gauge
+qbittorrent_torrent_total_uploaded_bytes{name="a\\b\"c\nd"} 9.0
+qbittorrent_torrent_total_uploaded_bytes{name="same"} 10.0
+# HELP qbittorrent_app_max_active_downloads The max number of downloads allowed
+# TYPE qbittorrent_app_max_active_downloads gauge
+qbittorrent_app_max_active_downloads 103.0
+# HELP qbittorrent_app_max_active_uploads The max number of active uploads allowed
+# TYPE qbittorrent_app_max_active_uploads gauge
+qbittorrent_app_max_active_uploads 104.0
+# HELP qbittorrent_app_max_active_torrents The max number of active torrents allowed
+# TYPE qbittorrent_app_max_active_torrents gauge
+qbittorrent_app_max_active_torrents 105.0
+# HELP qbittorrent_app_download_rate_limit_bytes The global download rate limit (in bytes)
+# TYPE qbittorrent_app_download_rate_limit_bytes gauge
+qbittorrent_app_download_rate_limit_bytes 207.0
+# HELP qbittorrent_app_upload_rate_limit_bytes The global upload rate limit (in bytes)
+# TYPE qbittorrent_app_upload_rate_limit_bytes gauge
+qbittorrent_app_upload_rate_limit_bytes 208.0
+# HELP qbittorrent_app_alt_download_rate_limit_bytes The alternate download rate limit (in bytes)
+# TYPE qbittorrent_app_alt_download_rate_limit_bytes gauge
+qbittorrent_app_alt_download_rate_limit_bytes 101.0
+# HELP qbittorrent_app_alt_upload_rate_limit_bytes The alternate upload rate limit (in bytes)
+# TYPE qbittorrent_app_alt_upload_rate_limit_bytes gauge
+qbittorrent_app_alt_upload_rate_limit_bytes 102.0
+# HELP qbittorrent_app_alt_rate_limits_enabled If alternate rate limits are enabled
+# TYPE qbittorrent_app_alt_rate_limits_enabled gauge
+qbittorrent_app_alt_rate_limits_enabled 1.0
+# HELP qbittorrent_global_alltime_downloaded_bytes The all-time total download amount of torrents (in bytes)
+# TYPE qbittorrent_global_alltime_downloaded_bytes gauge
+qbittorrent_global_alltime_downloaded_bytes 201.0
+# HELP qbittorrent_global_alltime_uploaded_bytes The all-time total upload amount of torrents (in bytes)
+# TYPE qbittorrent_global_alltime_uploaded_bytes gauge
+qbittorrent_global_alltime_uploaded_bytes 202.0
+# HELP qbittorrent_global_session_downloaded_bytes The total download amount of torrents for this session (in bytes)
+# TYPE qbittorrent_global_session_downloaded_bytes gauge
+qbittorrent_global_session_downloaded_bytes 203.0
+# HELP qbittorrent_global_session_uploaded_bytes The total upload amount of torrents for this session (in bytes)
+# TYPE qbittorrent_global_session_uploaded_bytes gauge
+qbittorrent_global_session_uploaded_bytes 204.0
+# HELP qbittorrent_global_download_speed_bytes The current download speed of all torrents (in bytes)
+# TYPE qbittorrent_global_download_speed_bytes gauge
+qbittorrent_global_download_speed_bytes 205.0
+# HELP qbittorrent_global_upload_speed_bytes The total current upload speed of all torrents (in bytes)
+# TYPE qbittorrent_global_upload_speed_bytes gauge
+qbittorrent_global_upload_speed_bytes 206.0
+# HELP qbittorrent_global_ratio The current global ratio of all torrents
+# TYPE qbittorrent_global_ratio gauge
+qbittorrent_global_ratio 1.25
+# HELP qbittorrent_global_torrents The total number of torrents
+# TYPE qbittorrent_global_torrents gauge
+qbittorrent_global_torrents 3.0
