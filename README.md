@@ -47,6 +47,12 @@ Metrics are served on `http://<host>:17871/metrics`.
 | `QBITTORRENT_PORT`     | Port. Ignored when `QBITTORRENT_BASE_URL` is set.       | `8080`      |
 | `LOG_LEVEL`            | Log level of the exporter.                              | `INFO`      |
 
+## Behaviour under load
+
+Requests arriving while a scrape is running share its result. A request waits slightly less than the timeout
+Prometheus announces (10 seconds without one) and then gets a 503, and a scrape of qBittorrent is abandoned
+after 60 seconds.
+
 ## Migrating from the Java exporter
 
 - Replace `QBITTORRENT_USERNAME` and `QBITTORRENT_PASSWORD` with `QBITTORRENT_API_KEY`.

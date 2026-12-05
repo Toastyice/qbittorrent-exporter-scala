@@ -1,5 +1,6 @@
 package qbittorrent.exporter
 
+import cats.effect.std.Supervisor
 import cats.effect.{IO, IOApp, Resource}
 import com.comcast.ip4s.*
 import org.http4s.ember.client.EmberClientBuilder
@@ -25,11 +26,13 @@ object Main extends IOApp.Simple:
       config <- Config.value.resource[IO]
       http   <- EmberClientBuilder.default[IO].withTimeout(30.seconds).build
       client = QbtClient[IO](http, config.baseUrl, config.apiKey)
-      _ <- EmberServerBuilder
+      supervisor <- Supervisor[IO](await = false)
+      routes     <- Resource.eval(Routes[IO](client, supervisor))
+      _          <- EmberServerBuilder
         .default[IO]
         .withHost(MetricsHost)
         .withPort(MetricsPort)
-        .withHttpApp(Routes[IO](client).orNotFound)
+        .withHttpApp(routes.orNotFound)
         .withShutdownTimeout(5.seconds)
         .build
       _ <- Resource.eval(logger.info(s"Serving metrics at http://$MetricsHost:$MetricsPort/metrics"))
@@ -39,7 +42,7 @@ object Main extends IOApp.Simple:
   // Only informative: qBittorrent may well come up after the exporter does.
   private def checkConnection(client: QbtClient[IO], config: Config)(using logger: Logger[IO]): IO[Unit] =
     logger.info(s"Using qBittorrent url ${config.baseUrl}") *>
-      client.version.attempt.flatMap {
+      client.version.timeout(10.seconds).attempt.flatMap {
         case Right(version) => logger.info(s"Connected to qBittorrent $version")
         case Left(error)    => logger.warn(error.getMessage)
       }
