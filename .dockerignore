@@ -1,0 +1,8 @@
+**/target
+.git
+.bsp
+.metals
+.bloop
+.idea
+.vscode
+.env

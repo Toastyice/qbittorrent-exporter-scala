@@ -1,0 +1,55 @@
+name: Publish Image
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+jobs:
+  test:
+    uses: ./.github/workflows/build.yaml
+    permissions:
+      contents: read
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable={{is_default_branch}}
+      - id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      # Starting without an API key must fail with a configuration error, which shows that the JVM and the
+      # application run on each published platform.
+      - name: Smoke test both platforms
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            echo "== $platform"
+            output=$(docker run --rm --pull always --platform "$platform" "${IMAGE,,}@$DIGEST" 2>&1) && exit 1
+            echo "$output"
+            grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
+          done
