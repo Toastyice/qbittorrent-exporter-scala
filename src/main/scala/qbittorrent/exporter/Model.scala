@@ -40,7 +40,7 @@ final case class ServerState(
     useAltSpeedLimits: Boolean,
 )
 
-final case class MainData(serverState: ServerState)
+final case class MainData(serverState: ServerState, torrents: List[Torrent])
 
 final case class Preferences(
     altDlLimit: Long,
@@ -112,7 +112,14 @@ object ServerState:
   }
 
 object MainData:
-  given Decoder[MainData] = Decoder.instance(_.downField("server_state").as[ServerState].map(MainData(_)))
+  given Decoder[MainData] = Decoder.instance { c =>
+    for
+      serverState <- c.downField("server_state").as[ServerState]
+      // Keyed by info hash, and left out when there are no torrents. Sorting by hash keeps the order, and so the
+      // winner among torrents sharing a name, stable between scrapes.
+      torrents <- c.downField("torrents").as[Option[Map[String, Torrent]]]
+    yield MainData(serverState, torrents.fold(Nil)(_.toList.sortBy(_._1).map(_._2)))
+  }
 
 object Preferences:
   given Decoder[Preferences] = Lenient.obj { c =>

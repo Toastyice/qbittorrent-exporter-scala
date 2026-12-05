@@ -15,14 +15,19 @@ object ExporterSuite extends SimpleIOSuite:
 
   private given Logger[IO] = NoOpLogger[IO]
 
-  private val torrents =
-    """[{"name":"one","state":"uploading","size":10},{"name":"two","state":"uploading","size":20}]"""
+  private val mainData =
+    """{
+      "server_state": {"global_ratio": "-", "use_alt_speed_limits": true},
+      "torrents": {
+        "bb": {"name": "two", "state": "uploading", "size": 20},
+        "aa": {"name": "one", "state": "uploading", "size": 10}
+      }
+    }"""
 
   private def body(path: String): String =
     if path.endsWith("/app/version") then "v5.3.1"
-    else if path.endsWith("/torrents/info") then torrents
     else if path.endsWith("/app/preferences") then """{"max_active_downloads":3}"""
-    else """{"server_state":{"global_ratio":"-","use_alt_speed_limits":true}}"""
+    else mainData
 
   private def fake(seen: Ref[IO, List[Request[IO]]], status: Status = Status.Ok): Client[IO] =
     Client.fromHttpApp(HttpApp[IO] { request =>
@@ -40,12 +45,7 @@ object ExporterSuite extends SimpleIOSuite:
     yield
       val paths = expect.same(
         requests.map(_.uri.path.renderString).sorted,
-        List(
-          "/api/v2/app/preferences",
-          "/api/v2/app/version",
-          "/api/v2/sync/maindata",
-          "/api/v2/torrents/info",
-        ),
+        List("/api/v2/app/preferences", "/api/v2/app/version", "/api/v2/sync/maindata"),
       )
       val headers = forEach(requests) { request =>
         expect.same(request.headers.get(ci"Authorization").map(_.head.value), Some("Bearer qbt_key")) and

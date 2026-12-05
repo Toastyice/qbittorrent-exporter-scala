@@ -8,6 +8,9 @@ RUN sbt stage
 
 FROM eclipse-temurin:21-jre
 COPY --from=build /src/target/universal/stage /opt/qbittorrent-exporter
+# Settings for a small footprint: a single-threaded collector, a heap that is handed back after use, and no
+# optimising compiler. Setting JAVA_OPTS on the container replaces all of them.
+ENV JAVA_OPTS="-XX:+UseSerialGC -Xms16m -Xmx256m -XX:MinHeapFreeRatio=20 -XX:MaxHeapFreeRatio=40 -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
 USER 65534:65534
 EXPOSE 17871
 ENTRYPOINT ["/opt/qbittorrent-exporter/bin/qbittorrent-exporter"]

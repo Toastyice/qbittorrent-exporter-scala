@@ -5,7 +5,6 @@ import qbittorrent.exporter.Prometheus.{Gauge, Sample}
 /** Everything read from qBittorrent for a single scrape. */
 final case class Snapshot(
     version: String,
-    torrents: List[Torrent],
     preferences: Preferences,
     mainData: MainData,
 )
@@ -18,7 +17,7 @@ object QbtMetrics:
   private val Prefix = "qbittorrent_"
 
   def from(snapshot: Snapshot): List[Gauge] =
-    val Snapshot(version, torrents, preferences, MainData(state)) = snapshot
+    val Snapshot(version, preferences, MainData(state, torrents)) = snapshot
 
     def labelled(name: String, help: String, samples: List[Sample]): Gauge =
       Gauge(Prefix + name, help, samples)

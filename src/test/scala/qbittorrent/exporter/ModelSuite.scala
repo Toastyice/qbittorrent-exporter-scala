@@ -20,6 +20,14 @@ object ModelSuite extends FunSuite:
     expect.same(ratio("1.25"), Some(1.25)) and expect.same(ratio("-"), Some(0d))
   }
 
+  test("torrents are read from maindata in hash order, and may be absent") {
+    def names(torrents: String) =
+      decode[MainData](s"""{"server_state":{}$torrents}""").toOption.map(_.torrents.map(_.name))
+
+    expect.same(names(""","torrents":{"b":{"name":"2"},"a":{"name":"1"}}"""), Some(List("1", "2"))) and
+      expect.same(names(""), Some(Nil))
+  }
+
   test("responses of an unexpected shape are rejected") {
     expect(decode[Preferences]("[]").isLeft) and expect(decode[MainData]("{}").isLeft)
   }

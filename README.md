@@ -54,6 +54,23 @@ Metrics are served on `http://<host>:17871/metrics`.
 - A `global_ratio` of `-` (no transfer history yet) is reported as `0` instead of failing the scrape.
 - Torrents sharing a name produce one series per metric; the last one wins.
 
+## Memory
+
+The image sets `JAVA_OPTS` for a small footprint, including a 256 MB heap limit. Memory use grows with the
+number of torrents. If the exporter exits with `OutOfMemoryError`, raise the limit; use a restart policy such as
+`--restart unless-stopped` so that it comes back by itself. Setting `JAVA_OPTS` replaces all the defaults, so
+repeat the ones you want to keep:
+
+```bash
+-e JAVA_OPTS="-XX:+UseSerialGC -Xms16m -Xmx512m -XX:MinHeapFreeRatio=20 -XX:MaxHeapFreeRatio=40 -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
+```
+
+For reference, with 5000 torrents a 64 MB heap ran out of memory and 128 MB was enough in testing.
+
+With thousands of torrents, cats-effect may log a warning that the app's responsiveness to a new asynchronous
+event was in excess of 100 milliseconds. Scrapes still succeed. Removing `-XX:TieredStopAtLevel=1` from
+`JAVA_OPTS` avoided the warning in testing and made scrapes faster, at the cost of about 30 MB.
+
 ## Prometheus
 
 ```yml

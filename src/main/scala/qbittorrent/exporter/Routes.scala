@@ -15,7 +15,7 @@ object Routes:
 
   /** Reads everything from qBittorrent concurrently. Each scrape is independent: no state is shared. */
   def scrape[F[_]: Temporal](client: QbtClient[F]): F[String] =
-    (client.version, client.torrents, client.preferences, client.mainData)
+    (client.version, client.preferences, client.mainData)
       .parMapN(Snapshot.apply)
       .map(snapshot => Prometheus.render(QbtMetrics.from(snapshot)))
 

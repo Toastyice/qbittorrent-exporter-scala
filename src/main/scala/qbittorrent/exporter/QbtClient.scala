@@ -11,7 +11,6 @@ import org.http4s.{AuthScheme, Credentials, EntityDecoder, Method, Request, Stat
 
 trait QbtClient[F[_]]:
   def version: F[String]
-  def torrents: F[List[Torrent]]
   def preferences: F[Preferences]
   def mainData: F[MainData]
 
@@ -56,6 +55,5 @@ object QbtClient:
         get[A](segments*)(using circeEntityDecoder[F, A])
 
       def version: F[String]          = get[String]("app", "version")(using EntityDecoder.text[F])
-      def torrents: F[List[Torrent]]  = getJson[List[Torrent]]("torrents", "info")
       def preferences: F[Preferences] = getJson[Preferences]("app", "preferences")
       def mainData: F[MainData]       = getJson[MainData]("sync", "maindata")
