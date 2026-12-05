@@ -22,7 +22,6 @@ The key starts with `qbt_`. Generating a new one replaces, and invalidates, the 
 
 Images for `linux/amd64` and `linux/arm64` are published to the GitHub Container Registry on every push to
 `main` (tags `latest` and `main`) and for every release. Docker picks the matching platform automatically.
-While the package is private, run `docker login ghcr.io` first.
 
 ```bash
 docker run \
