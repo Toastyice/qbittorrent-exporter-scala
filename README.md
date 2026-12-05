@@ -47,6 +47,12 @@ Metrics are served on `http://<host>:17871/metrics`.
 | `QBITTORRENT_PORT`     | Port. Ignored when `QBITTORRENT_BASE_URL` is set.       | `8080`      |
 | `LOG_LEVEL`            | Log level of the exporter.                              | `INFO`      |
 
+## Behaviour under load
+
+Requests arriving while a scrape is running share its result. A request waits slightly less than the timeout
+Prometheus announces (10 seconds without one) and then gets a 503, and a scrape of qBittorrent is abandoned
+after 60 seconds.
+
 ## Migrating from the Java exporter
 
 - Replace `QBITTORRENT_USERNAME` and `QBITTORRENT_PASSWORD` with `QBITTORRENT_API_KEY`.
@@ -66,9 +72,9 @@ repeat the ones you want to keep:
 
 For reference, with 5000 torrents a 64 MB heap ran out of memory and 128 MB was enough in testing.
 
-With thousands of torrents, cats-effect may log a warning that the app's responsiveness to a new asynchronous
-event was in excess of 100 milliseconds. Scrapes still succeed. Removing `-XX:TieredStopAtLevel=1` from
-`JAVA_OPTS` avoided the warning in testing and made scrapes faster, at the cost of about 30 MB.
+On a busy host, cats-effect may log a warning that the app's responsiveness to a new asynchronous event was in
+excess of 100 milliseconds. Scrapes still succeed. Removing `-XX:TieredStopAtLevel=1` from `JAVA_OPTS` made
+scrapes of 5000 torrents about 13% faster in testing, at the cost of roughly 100 MB more memory.
 
 ## Prometheus
 

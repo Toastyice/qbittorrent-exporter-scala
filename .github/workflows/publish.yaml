@@ -24,6 +24,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -32,24 +34,35 @@ jobs:
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
+      # Pushed by digest only, so that no tag points at the image before it has passed the smoke test.
       - id: push
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
       # Starting without an API key must fail with a configuration error, which shows that the JVM and the
       # application run on each published platform.
       - name: Smoke test both platforms
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
+          IMAGE: ghcr.io/${{ steps.image.outputs.name }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           for platform in linux/amd64 linux/arm64; do
             echo "== $platform"
-            output=$(docker run --rm --pull always --platform "$platform" "${IMAGE,,}@$DIGEST" 2>&1) && exit 1
+            output=$(docker run --rm --pull always --platform "$platform" "$IMAGE@$DIGEST" 2>&1) && exit 1
             echo "$output"
             grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
           done
+      - name: Tag the tested image
+        env:
+          IMAGE: ghcr.io/${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && args+=(--tag "$tag")
+          done <<<"$TAGS"
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
