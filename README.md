@@ -42,7 +42,7 @@ Metrics are served on `http://<host>:17871/metrics`.
 |------------------------|---------------------------------------------------------|-------------|
 | `QBITTORRENT_API_KEY`  | The qBittorrent API key. **Required.**                  | none        |
 | `QBITTORRENT_BASE_URL` | The qBittorrent base URL.                               | see below   |
-| `QBITTORRENT_PROTOCOL` | Protocol. Ignored when `QBITTORRENT_BASE_URL` is set.   | `http`      |
+| `QBITTORRENT_PROTOCOL` | `http` or `https`. Ignored when `QBITTORRENT_BASE_URL` is set. | `http`      |
 | `QBITTORRENT_HOST`     | Host. Ignored when `QBITTORRENT_BASE_URL` is set.       | `localhost` |
 | `QBITTORRENT_PORT`     | Port. Ignored when `QBITTORRENT_BASE_URL` is set.       | `8080`      |
 | `LOG_LEVEL`            | Log level of the exporter.                              | `INFO`      |

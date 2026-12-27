@@ -35,13 +35,13 @@ object ExporterSuite extends SimpleIOSuite:
     else if path.endsWith("/app/preferences") then """{"max_active_downloads":3}"""
     else mainData
 
-  private def fake(seen: Ref[IO, List[Request[IO]]], status: Status = Status.Ok): Client[IO] =
+  private def fake(seen: Ref[IO, List[Request[IO]]], status: String => Status = _ => Status.Ok): Client[IO] =
     Client.fromHttpApp(HttpApp[IO] { request =>
       val path = request.uri.path.renderString
       val kind = if path.endsWith("/app/version") then MediaType.text.plain else MediaType.application.json
       seen
         .update(request :: _)
-        .as(Response[IO](status).withEntity(body(path)).withContentType(`Content-Type`(kind)))
+        .as(Response[IO](status(path)).withEntity(body(path)).withContentType(`Content-Type`(kind)))
     })
 
   private def exporter(http: Client[IO], base: Uri = uri"http://qbt:8080"): Resource[IO, Client[IO]] =
@@ -94,7 +94,7 @@ object ExporterSuite extends SimpleIOSuite:
     test(s"a rejected key (${status.code}) yields a 500 that explains itself without leaking the key") {
       for
         seen   <- Ref[IO].of(List.empty[Request[IO]])
-        result <- exporter(fake(seen, status)).use(get(_))
+        result <- exporter(fake(seen, _ => status)).use(get(_))
       yield
         val (answered, message) = result
         expect.same(answered, Status.InternalServerError) and
@@ -242,9 +242,11 @@ object ExporterSuite extends SimpleIOSuite:
   }
 
   test("a failed scrape is not reused") {
+    // Only maindata fails: a failure elsewhere could cancel the maindata request before it is sent.
+    def status(path: String) = if path.endsWith("/sync/maindata") then Status.BadGateway else Status.Ok
     for
       seen <- Ref[IO].of(List.empty[Request[IO]])
-      _    <- exporter(fake(seen, Status.BadGateway)).use(c => get(c) *> get(c))
+      _    <- exporter(fake(seen, status)).use(c => get(c) *> get(c))
       sent <- seen.get
     yield expect(clue(sent.count(_.uri.path.renderString.endsWith("/sync/maindata"))) == 2)
   }

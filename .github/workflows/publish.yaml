@@ -51,7 +51,7 @@ jobs:
         run: |
           for platform in linux/amd64 linux/arm64; do
             echo "== $platform"
-            output=$(docker run --rm --pull always --platform "$platform" "$IMAGE@$DIGEST" 2>&1) && exit 1
+            output=$(docker run --rm --cap-drop=ALL --pull always --platform "$platform" "$IMAGE@$DIGEST" 2>&1) && exit 1
             echo "$output"
             grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
           done

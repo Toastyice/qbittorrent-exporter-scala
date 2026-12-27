@@ -42,6 +42,15 @@ object ConfigSuite extends SimpleIOSuite:
     load("QBITTORRENT_API_KEY" -> "k", "QBITTORRENT_BASE_URL" -> "qbt").attempt.map(r => expect(r.isLeft))
   }
 
+  test("only http and https are accepted, so that a typo cannot send the API key in clear") {
+    val key = "QBITTORRENT_API_KEY" -> "k"
+    for
+      protocol <- load(key, "QBITTORRENT_PROTOCOL" -> "htps").attempt
+      baseUrl  <- load(key, "QBITTORRENT_BASE_URL" -> "ftp://qbt").attempt
+      upper    <- load(key, "QBITTORRENT_PROTOCOL" -> "HTTPS").attempt
+    yield expect(protocol.isLeft) and expect(baseUrl.isLeft) and expect(upper.isRight)
+  }
+
   test("the API key is not printed") {
     load("QBITTORRENT_API_KEY" -> "very-secret").map(c => expect(!c.toString.contains("very-secret")))
   }

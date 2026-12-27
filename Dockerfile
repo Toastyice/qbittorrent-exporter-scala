@@ -4,7 +4,8 @@ COPY project/build.properties project/plugins.sbt project/
 COPY build.sbt .
 RUN sbt update
 COPY . .
-RUN sbt stage
+# The staged start script is executable by its owner only, but the image runs as another user.
+RUN sbt stage && chmod -R a+rX target/universal/stage
 
 FROM eclipse-temurin:25-jre
 COPY --from=build /src/target/universal/stage /opt/qbittorrent-exporter
