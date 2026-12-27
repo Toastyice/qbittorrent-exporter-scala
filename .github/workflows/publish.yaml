@@ -2,22 +2,122 @@ name: Publish Image
 on:
   push:
     branches: [main]
+  # Builds and tests the images without publishing them.
+  pull_request:
   release:
     types: [published]
+# A newer push replaces a run still in progress, so that an older one cannot finish last and move the tags back.
+# This covers the whole workflow because the tests of an older run may also finish last.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     uses: ./.github/workflows/build.yaml
     permissions:
       contents: read
-  publish:
+  # Each platform is built and tested natively on a runner of its own, and pushed by digest only. The merge job
+  # then puts both behind the tags, so that no tag points at an image before all platforms have passed.
+  image:
     needs: test
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      # Built into the runner's Docker first, so that an image that does not work is never pushed. The push
+      # below reuses this build from the builder's cache.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: exporter:smoke
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+      - name: Smoke test
+        timeout-minutes: 3
+        run: |
+          # Without an API key it must fail with a configuration error.
+          output=$(docker run --rm --cap-drop=ALL exporter:smoke 2>&1) && exit 1
+          echo "$output"
+          grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
+
+          # With a key the server must start. There is no qBittorrent here, so it answers with an error.
+          docker run -d --name smoke --cap-drop=ALL -p 17871:17871 -e QBITTORRENT_API_KEY=dummy exporter:smoke
+          trap 'docker logs smoke; docker rm -f smoke' EXIT
+          for _ in $(seq 60); do
+            if curl -s --max-time 10 http://localhost:17871/metrics | grep -q 'Could not read'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The server did not answer"
+          exit 1
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+      - id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          # Saves downloading all dependencies each time, which Maven Central may refuse when a runner's address
+          # is over its limit. Only main writes the cache, as pull requests can read that one but not each other's.
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
+      # An empty file named after the digest hands it to the merge job.
+      - if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+  merge:
+    if: github.event_name != 'pull_request'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -25,44 +125,29 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: image
-        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ steps.image.outputs.name }}
+          # Only pushes to main move the latest tag; by default the action also adds it to releases.
+          flavor: latest=false
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
-      # Pushed by digest only, so that no tag points at the image before it has passed the smoke test.
-      - id: push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,name=ghcr.io/${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
-      # Starting without an API key must fail with a configuration error, which shows that the JVM and the
-      # application run on each published platform.
-      - name: Smoke test both platforms
+      - name: Tag both platforms as one image
+        working-directory: ${{ runner.temp }}/digests
         env:
-          IMAGE: ghcr.io/${{ steps.image.outputs.name }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          for platform in linux/amd64 linux/arm64; do
-            echo "== $platform"
-            output=$(docker run --rm --pull always --platform "$platform" "$IMAGE@$DIGEST" 2>&1) && exit 1
-            echo "$output"
-            grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
-          done
-      - name: Tag the tested image
-        env:
-          IMAGE: ghcr.io/${{ steps.image.outputs.name }}
-          DIGEST: ${{ steps.push.outputs.digest }}
+          IMAGE: ${{ steps.image.outputs.name }}
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           args=()
           while IFS= read -r tag; do
             [ -n "$tag" ] && args+=(--tag "$tag")
           done <<<"$TAGS"
-          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
+          for digest in *; do
+            args+=("$IMAGE@sha256:$digest")
+          done
+          docker buildx imagetools create "${args[@]}"
+          docker buildx imagetools inspect "${TAGS%%$'\n'*}"

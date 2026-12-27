@@ -35,13 +35,13 @@ object ExporterSuite extends SimpleIOSuite:
     else if path.endsWith("/app/preferences") then """{"max_active_downloads":3}"""
     else mainData
 
-  private def fake(seen: Ref[IO, List[Request[IO]]], status: Status = Status.Ok): Client[IO] =
+  private def fake(seen: Ref[IO, List[Request[IO]]], status: String => Status = _ => Status.Ok): Client[IO] =
     Client.fromHttpApp(HttpApp[IO] { request =>
       val path = request.uri.path.renderString
       val kind = if path.endsWith("/app/version") then MediaType.text.plain else MediaType.application.json
       seen
         .update(request :: _)
-        .as(Response[IO](status).withEntity(body(path)).withContentType(`Content-Type`(kind)))
+        .as(Response[IO](status(path)).withEntity(body(path)).withContentType(`Content-Type`(kind)))
     })
 
   private def exporter(http: Client[IO], base: Uri = uri"http://qbt:8080"): Resource[IO, Client[IO]] =
@@ -94,13 +94,53 @@ object ExporterSuite extends SimpleIOSuite:
     test(s"a rejected key (${status.code}) yields a 500 that explains itself without leaking the key") {
       for
         seen   <- Ref[IO].of(List.empty[Request[IO]])
-        result <- exporter(fake(seen, status)).use(get(_))
+        result <- exporter(fake(seen, _ => status)).use(get(_))
       yield
         val (answered, message) = result
         expect.same(answered, Status.InternalServerError) and
           expect(clue(message).contains("QBITTORRENT_API_KEY")) and
           expect(!message.contains("qbt_key"))
     }
+  }
+
+  List(Status.Accepted, Status.InternalServerError).foreach { status =>
+    test(s"a response with status ${status.code} fails the scrape, whatever its body") {
+      for
+        seen   <- Ref[IO].of(List.empty[Request[IO]])
+        result <- exporter(fake(seen, _ => status)).use(get(_))
+      yield expect.same(result._1, Status.InternalServerError) and
+        expect(clue(result._2).contains(s"(${status.code})"))
+    }
+  }
+
+  test("a connection failure yields a 500, with the cause only in the logs") {
+    val http =
+      Client[IO](_ => Resource.eval(IO.raiseError(java.io.IOException("connection refused by 10.0.0.1"))))
+    val logger = StructuredTestingLogger.impl[IO]()
+    val routes = Supervisor[IO](await = false).evalMap { supervisor =>
+      Routes[IO](QbtClient[IO](http, uri"http://qbt", Secret("qbt_key")), supervisor)(using summon, logger)
+    }
+    for
+      result  <- routes.use(r => get(Client.fromHttpApp(r.orNotFound)))
+      entries <- logger.logged
+    yield expect.same(result._1, Status.InternalServerError) and
+      expect(clue(result._2).contains("Could not read")) and
+      expect(!result._2.contains("10.0.0.1")) and
+      expect(entries.flatMap(_.throwOpt).map(stackTrace).exists(_.contains("10.0.0.1")))
+  }
+
+  pureTest("the deadline stays below the announced timeout, within limits") {
+    def deadline(announced: String) =
+      Routes.deadline(
+        Request[IO]().putHeaders(Header.Raw(ci"X-Prometheus-Scrape-Timeout-Seconds", announced))
+      )
+    expect.same(Routes.deadline(Request[IO]()), 10.seconds) and
+      expect.same(deadline("0.5"), 250.millis) and
+      expect.same(deadline("1"), 500.millis) and
+      expect.same(deadline("15"), 14500.millis) and
+      expect.same(deadline("1000"), 120.seconds) and
+      expect.same(deadline("Infinity"), 120.seconds) and
+      forEach(List("0", "-5", "NaN", "soon"))(invalid => expect.same(deadline(invalid), 10.seconds))
   }
 
   test("serves the Prometheus text content type") {
@@ -121,6 +161,7 @@ object ExporterSuite extends SimpleIOSuite:
   List(
     "of an unexpected shape"         -> s"""{"torrents":{"aa":{"tracker":"https://t.example/?$Secrets"}}}""",
     "with a field of the wrong type" -> s"""{"server_state":{},"torrents":["https://t.example/?$Secrets"]}""",
+    "with an odd torrent key"        -> s"""{"server_state":{},"torrents":{"$Secrets":"x"}}""",
     "that is not JSON"               -> s"""{"server_state": https://t.example/?$Secrets""",
   ).foreach { (description, broken) =>
     test(s"a response $description is not copied into the error response or the logs") {
@@ -241,10 +282,25 @@ object ExporterSuite extends SimpleIOSuite:
     }
   }
 
+  test("a caller still waiting at shutdown gets an answer") {
+    TestControl.executeEmbed {
+      for
+        seen              <- Ref[IO].of(List.empty[Request[IO]])
+        (client, release) <- exporter(answering(seen, _ => IO.never)).allocated
+        waiting           <- get(client).start
+        _                 <- IO.sleep(1.second)
+        _                 <- release
+        result            <- waiting.joinWithNever.timed
+      yield expect.same(result._2._1, Status.InternalServerError) and expect.same(result._1, Duration.Zero)
+    }
+  }
+
   test("a failed scrape is not reused") {
+    // Only maindata fails: a failure elsewhere could cancel the maindata request before it is sent.
+    def status(path: String) = if path.endsWith("/sync/maindata") then Status.BadGateway else Status.Ok
     for
       seen <- Ref[IO].of(List.empty[Request[IO]])
-      _    <- exporter(fake(seen, Status.BadGateway)).use(c => get(c) *> get(c))
+      _    <- exporter(fake(seen, status)).use(c => get(c) *> get(c))
       sent <- seen.get
     yield expect(clue(sent.count(_.uri.path.renderString.endsWith("/sync/maindata"))) == 2)
   }

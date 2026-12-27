@@ -30,15 +30,15 @@ object Routes:
       .parMapN(Snapshot.apply)
       .map(snapshot => Prometheus.render(QbtMetrics.from(snapshot)).getBytes(StandardCharsets.UTF_8))
 
-  /** How long to let a caller wait: slightly less than the timeout Prometheus announces, so that it still
-    * gets an answer.
+  /** How long to let a caller wait: half a second less than the timeout Prometheus announces (or half of a
+    * timeout below a second), so that it still gets an answer.
     */
   def deadline[F[_]](request: Request[F]): FiniteDuration =
     request.headers
       .get(ci"X-Prometheus-Scrape-Timeout-Seconds")
       .flatMap(_.head.value.toDoubleOption)
-      .filterNot(_.isNaN)
-      .fold(DefaultDeadline)(seconds => ((seconds - 0.5).max(1).min(120) * 1000).toLong.millis)
+      .filter(_ > 0)
+      .fold(DefaultDeadline)(seconds => ((seconds - 0.5).max(seconds / 2).min(120) * 1000).toLong.millis)
 
   /** Concurrent requests share one scrape, so that slow or frequent callers cannot multiply the memory use
     * and the load on qBittorrent.

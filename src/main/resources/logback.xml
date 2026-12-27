@@ -6,6 +6,15 @@
   </appender>
 
   <logger name="qbittorrent" level="${LOG_LEVEL:-INFO}"/>
+  <!-- A blank variable counts as unset, as it does for the other settings. -->
+  <condition class="ch.qos.logback.core.boolex.ExpressionPropertyCondition">
+    <expression>propertyEquals("LOG_LEVEL", "")</expression>
+  </condition>
+  <if>
+    <then>
+      <logger name="qbittorrent" level="INFO"/>
+    </then>
+  </if>
 
   <root level="WARN">
     <appender-ref ref="console"/>

@@ -62,11 +62,16 @@ object QbtClient:
               json
                 .as[A]
                 .leftMap(failure =>
-                  ApiError.InvalidResponse(endpoint, Some(CursorOp.opsToPath(failure.history)))
+                  ApiError.InvalidResponse(endpoint, Some(CursorOp.opsToPath(failure.history.map(redact))))
                 )
                 .liftTo[F]
             }
         }
+
+      // Keys below these two come from the response, and so must not end up in an error message.
+      private def redact(op: CursorOp): CursorOp = op match
+        case CursorOp.DownField(key) if key != "server_state" && key != "torrents" => CursorOp.DownField("*")
+        case other                                                                 => other
 
       private def api: Uri = baseUrl / "api" / "v2"
 

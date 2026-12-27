@@ -41,8 +41,8 @@ Metrics are served on `http://<host>:17871/metrics`.
 | Environment variable   | Function                                                | Default     |
 |------------------------|---------------------------------------------------------|-------------|
 | `QBITTORRENT_API_KEY`  | The qBittorrent API key. **Required.**                  | none        |
-| `QBITTORRENT_BASE_URL` | The qBittorrent base URL.                               | see below   |
-| `QBITTORRENT_PROTOCOL` | Protocol. Ignored when `QBITTORRENT_BASE_URL` is set.   | `http`      |
+| `QBITTORRENT_BASE_URL` | The qBittorrent base URL, without a username or password. | see below   |
+| `QBITTORRENT_PROTOCOL` | `http` or `https`. Ignored when `QBITTORRENT_BASE_URL` is set. | `http`      |
 | `QBITTORRENT_HOST`     | Host. Ignored when `QBITTORRENT_BASE_URL` is set.       | `localhost` |
 | `QBITTORRENT_PORT`     | Port. Ignored when `QBITTORRENT_BASE_URL` is set.       | `8080`      |
 | `LOG_LEVEL`            | Log level of the exporter.                              | `INFO`      |
@@ -50,8 +50,8 @@ Metrics are served on `http://<host>:17871/metrics`.
 ## Behaviour under load
 
 Requests arriving while a scrape is running share its result. A request waits slightly less than the timeout
-Prometheus announces (10 seconds without one) and then gets a 503, and a scrape of qBittorrent is abandoned
-after 60 seconds.
+Prometheus announces (10 seconds without one) and then gets a 503. A scrape fails with a 500 when qBittorrent
+takes more than 30 seconds to start answering a request, and is abandoned after about 60 seconds in any case.
 
 ## Migrating from the Java exporter
 

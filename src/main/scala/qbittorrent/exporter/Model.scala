@@ -5,7 +5,8 @@ import io.circe.{Decoder, DecodingFailure, HCursor, Json}
 /** The subset of the qBittorrent WebAPI responses that is turned into metrics.
   *
   * Decoding is deliberately lenient about individual fields: a missing, null or out of range value becomes
-  * zero (or empty) so that one odd torrent does not fail the whole scrape.
+  * zero (or empty) so that one odd torrent does not fail the whole scrape. Anything other than an object
+  * where one is expected does fail it.
   */
 final case class Torrent(
     name: String,

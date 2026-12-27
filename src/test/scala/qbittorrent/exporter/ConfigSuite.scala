@@ -1,6 +1,7 @@
 package qbittorrent.exporter
 
 import cats.effect.IO
+import cats.syntax.all.*
 import ciris.{ConfigKey, ConfigValue}
 import weaver.SimpleIOSuite
 
@@ -40,6 +41,39 @@ object ConfigSuite extends SimpleIOSuite:
 
   test("a URL without a scheme is rejected") {
     load("QBITTORRENT_API_KEY" -> "k", "QBITTORRENT_BASE_URL" -> "qbt").attempt.map(r => expect(r.isLeft))
+  }
+
+  test("only http and https are accepted, so that a typo cannot send the API key in clear") {
+    val key = "QBITTORRENT_API_KEY" -> "k"
+    for
+      protocol <- load(key, "QBITTORRENT_PROTOCOL" -> "htps").attempt
+      baseUrl  <- load(key, "QBITTORRENT_BASE_URL" -> "ftp://qbt").attempt
+      upper    <- load(key, "QBITTORRENT_PROTOCOL" -> "HTTPS").attempt
+    yield expect(protocol.isLeft) and expect(baseUrl.isLeft) and expect(upper.isRight)
+  }
+
+  test("reads the API key and the port") {
+    load("QBITTORRENT_API_KEY" -> " key ", "QBITTORRENT_PORT" -> "1234")
+      .map(c =>
+        expect.same(c.apiKey.value, "key") and expect.same(c.baseUrl.renderString, "http://localhost:1234")
+      )
+  }
+
+  test("ports outside the valid range are rejected") {
+    List("0", "65536", "99999", "http")
+      .traverse(port => load("QBITTORRENT_API_KEY" -> "k", "QBITTORRENT_PORT" -> port).attempt)
+      .map(results => forEach(results)(r => expect(r.isLeft)))
+  }
+
+  test("a URL with credentials is rejected, and no error repeats them") {
+    List("https://user:hunter2@qbt", "https://user:hunter2@qbt:port", "ftp://user:hunter2@qbt")
+      .traverse(url => load("QBITTORRENT_API_KEY" -> "k", "QBITTORRENT_BASE_URL" -> url).attempt)
+      .map { results =>
+        forEach(results) {
+          case Left(error) => expect(!clue(error.getMessage).contains("hunter2"))
+          case Right(_)    => failure("The URL was accepted")
+        }
+      }
   }
 
   test("the API key is not printed") {
