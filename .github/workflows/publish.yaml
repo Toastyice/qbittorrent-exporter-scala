@@ -4,6 +4,11 @@ on:
     branches: [main]
   release:
     types: [published]
+# A newer push replaces a run still in progress, so that an older one cannot finish last and move the tags back.
+# This covers the whole workflow because the tests of an older run may also finish last.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     uses: ./.github/workflows/build.yaml
@@ -30,6 +35,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
+          # Only pushes to main move the latest tag; by default the action also adds it to releases.
+          flavor: latest=false
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
