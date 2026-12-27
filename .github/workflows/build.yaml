@@ -2,8 +2,7 @@ name: Build
 on:
   push:
     branches-ignore: [main]
-  pull_request:
-  # Pushes to main and releases run this through the publish workflow.
+  # Pull requests, pushes to main and releases run this through the publish workflow.
   workflow_call:
 jobs:
   build:
