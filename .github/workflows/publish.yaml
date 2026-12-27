@@ -50,7 +50,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=ghcr.io/${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
       # Starting without an API key must fail with a configuration error, which shows that the JVM and the
-      # application run on each published platform.
+      # application run on each published platform. With a key, the server must start and answer.
       - name: Smoke test both platforms
         env:
           IMAGE: ghcr.io/${{ steps.image.outputs.name }}
@@ -61,6 +61,21 @@ jobs:
             output=$(docker run --rm --cap-drop=ALL --pull always --platform "$platform" "$IMAGE@$DIGEST" 2>&1) && exit 1
             echo "$output"
             grep -q 'QBITTORRENT_API_KEY must be set' <<<"$output"
+
+            # With a key the server must start. There is no qBittorrent here, so it answers with an error.
+            container=$(docker run -d --cap-drop=ALL --platform "$platform" -p 17871:17871 \
+              -e QBITTORRENT_API_KEY=dummy "$IMAGE@$DIGEST")
+            served=false
+            for _ in $(seq 60); do
+              if curl -s --max-time 10 http://localhost:17871/metrics | grep -q 'Could not read'; then
+                served=true
+                break
+              fi
+              sleep 1
+            done
+            docker logs "$container"
+            docker rm -f "$container"
+            [ "$served" = true ]
           done
       - name: Tag the tested image
         env:

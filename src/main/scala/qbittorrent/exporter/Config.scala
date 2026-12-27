@@ -33,14 +33,7 @@ object Config:
     val baseUrl: ConfigValue[Effect, Uri] =
       variable("QBITTORRENT_BASE_URL")
         .flatMap(_.fold(fromParts)(ConfigValue.loaded(ConfigKey.env("QBITTORRENT_BASE_URL"), _)))
-        .flatMap { raw =>
-          Uri.fromString(raw).toOption.filter(uri => uri.scheme.isDefined && uri.authority.isDefined) match
-            // The HTTP client treats any scheme but https as plain HTTP, so a typo would send the API key in clear.
-            case Some(uri) if !uri.scheme.exists(Schemes.contains) =>
-              ConfigValue.failed(ConfigError("The qBittorrent URL must start with http:// or https://"))
-            case Some(uri) => ConfigValue.default(uri)
-            case None      => ConfigValue.failed(ConfigError(s"Invalid qBittorrent base URL: '$raw'"))
-        }
+        .flatMap(raw => parseUrl(raw).fold(e => ConfigValue.failed(ConfigError(e)), ConfigValue.default(_)))
 
     val apiKey: ConfigValue[Effect, Secret[String]] =
       variable("QBITTORRENT_API_KEY").flatMap {
@@ -49,3 +42,17 @@ object Config:
       }
 
     (baseUrl, apiKey).parMapN(Config.apply)
+
+  /** Checks the URL up front. Errors do not repeat it, as it may hold a password. */
+  private def parseUrl(raw: String): Either[String, Uri] =
+    Uri.fromString(raw).toOption.filter(uri => uri.scheme.isDefined && uri.authority.isDefined) match
+      case None => Left("The qBittorrent URL is invalid; it should look like http://localhost:8080")
+      // The HTTP client treats any scheme but https as plain HTTP, so a typo would send the API key in clear.
+      case Some(uri) if !uri.scheme.exists(Schemes.contains) =>
+        Left("The qBittorrent URL must start with http:// or https://")
+      // It would never be sent, only logged.
+      case Some(uri) if uri.userInfo.isDefined =>
+        Left("The qBittorrent URL must not contain a username or password")
+      case Some(uri) if uri.port.exists(port => port < 1 || port > 65535) =>
+        Left("The qBittorrent port must be between 1 and 65535")
+      case Some(uri) => Right(uri)

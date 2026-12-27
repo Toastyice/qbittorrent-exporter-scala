@@ -103,6 +103,46 @@ object ExporterSuite extends SimpleIOSuite:
     }
   }
 
+  List(Status.Accepted, Status.InternalServerError).foreach { status =>
+    test(s"a response with status ${status.code} fails the scrape, whatever its body") {
+      for
+        seen   <- Ref[IO].of(List.empty[Request[IO]])
+        result <- exporter(fake(seen, _ => status)).use(get(_))
+      yield expect.same(result._1, Status.InternalServerError) and
+        expect(clue(result._2).contains(s"(${status.code})"))
+    }
+  }
+
+  test("a connection failure yields a 500, with the cause only in the logs") {
+    val http =
+      Client[IO](_ => Resource.eval(IO.raiseError(java.io.IOException("connection refused by 10.0.0.1"))))
+    val logger = StructuredTestingLogger.impl[IO]()
+    val routes = Supervisor[IO](await = false).evalMap { supervisor =>
+      Routes[IO](QbtClient[IO](http, uri"http://qbt", Secret("qbt_key")), supervisor)(using summon, logger)
+    }
+    for
+      result  <- routes.use(r => get(Client.fromHttpApp(r.orNotFound)))
+      entries <- logger.logged
+    yield expect.same(result._1, Status.InternalServerError) and
+      expect(clue(result._2).contains("Could not read")) and
+      expect(!result._2.contains("10.0.0.1")) and
+      expect(entries.flatMap(_.throwOpt).map(stackTrace).exists(_.contains("10.0.0.1")))
+  }
+
+  pureTest("the deadline stays below the announced timeout, within limits") {
+    def deadline(announced: String) =
+      Routes.deadline(
+        Request[IO]().putHeaders(Header.Raw(ci"X-Prometheus-Scrape-Timeout-Seconds", announced))
+      )
+    expect.same(Routes.deadline(Request[IO]()), 10.seconds) and
+      expect.same(deadline("0.5"), 250.millis) and
+      expect.same(deadline("1"), 500.millis) and
+      expect.same(deadline("15"), 14500.millis) and
+      expect.same(deadline("1000"), 120.seconds) and
+      expect.same(deadline("Infinity"), 120.seconds) and
+      forEach(List("0", "-5", "NaN", "soon"))(invalid => expect.same(deadline(invalid), 10.seconds))
+  }
+
   test("serves the Prometheus text content type") {
     Ref[IO].of(List.empty[Request[IO]]).flatMap { seen =>
       exporter(fake(seen)).use(_.run(Request[IO](uri = uri"/metrics")).use { response =>
@@ -121,6 +161,7 @@ object ExporterSuite extends SimpleIOSuite:
   List(
     "of an unexpected shape"         -> s"""{"torrents":{"aa":{"tracker":"https://t.example/?$Secrets"}}}""",
     "with a field of the wrong type" -> s"""{"server_state":{},"torrents":["https://t.example/?$Secrets"]}""",
+    "with an odd torrent key"        -> s"""{"server_state":{},"torrents":{"$Secrets":"x"}}""",
     "that is not JSON"               -> s"""{"server_state": https://t.example/?$Secrets""",
   ).foreach { (description, broken) =>
     test(s"a response $description is not copied into the error response or the logs") {
@@ -238,6 +279,19 @@ object ExporterSuite extends SimpleIOSuite:
         sent <- seen.get
       yield expect.same(result, (Status.ServiceUnavailable, Status.ServiceUnavailable, Status.Ok)) and
         expect.same(sent.size, 6)
+    }
+  }
+
+  test("a caller still waiting at shutdown gets an answer") {
+    TestControl.executeEmbed {
+      for
+        seen              <- Ref[IO].of(List.empty[Request[IO]])
+        (client, release) <- exporter(answering(seen, _ => IO.never)).allocated
+        waiting           <- get(client).start
+        _                 <- IO.sleep(1.second)
+        _                 <- release
+        result            <- waiting.joinWithNever.timed
+      yield expect.same(result._2._1, Status.InternalServerError) and expect.same(result._1, Duration.Zero)
     }
   }
 
