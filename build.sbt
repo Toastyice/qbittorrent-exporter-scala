@@ -1,4 +1,4 @@
-ThisBuild / scalaVersion := "3.9.0"
+ThisBuild / scalaVersion := "3.10.1"
 ThisBuild / organization := "qbittorrent"
 ThisBuild / version      := "0.1.1"
 
@@ -17,8 +17,8 @@ lazy val root = (project in file("."))
       "io.circe"      %% "circe-parser"        % "0.14.17" % Test,
       "is.cir"        %% "ciris"               % "3.15.2",
       "org.typelevel" %% "log4cats-slf4j"      % "2.8.0",
-      "ch.qos.logback" % "logback-classic"     % "1.6.8"   % Runtime,
-      "org.typelevel" %% "weaver-cats"         % "0.13.1"  % Test,
+      "ch.qos.logback" % "logback-classic"     % "1.6.10"  % Runtime,
+      "org.typelevel" %% "weaver-cats"         % "0.13.2"  % Test,
       "org.typelevel" %% "cats-effect-testkit" % "3.7.1"   % Test,
       "org.typelevel" %% "log4cats-testing"    % "2.8.0"   % Test,
     ),
