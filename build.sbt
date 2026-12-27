@@ -1,6 +1,6 @@
 ThisBuild / scalaVersion := "3.10.1"
 ThisBuild / organization := "qbittorrent"
-ThisBuild / version      := "0.1.1"
+ThisBuild / version      := "1.0.0"
 
 lazy val root = (project in file("."))
   .enablePlugins(JavaAppPackaging)
