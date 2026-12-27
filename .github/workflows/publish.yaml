@@ -45,6 +45,7 @@ jobs:
           load: true
           tags: exporter:smoke
           provenance: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
       - name: Smoke test
         timeout-minutes: 3
         run: |
@@ -84,6 +85,10 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          # Saves downloading all dependencies each time, which Maven Central may refuse when a runner's address
+          # is over its limit. Only main writes the cache, as pull requests can read that one but not each other's.
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
       # An empty file named after the digest hands it to the merge job.
       - if: github.event_name != 'pull_request'
         env:
